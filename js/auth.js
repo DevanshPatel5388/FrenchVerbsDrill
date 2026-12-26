@@ -1,0 +1,110 @@
+/** @file Sign-in gate. The practice screens start only after a user signs in. */
+import { initializeApp } from "https://www.gstatic.com/firebasejs/13.5.1/firebase-app.js";
+import {
+  getAuth, onAuthStateChanged, createUserWithEmailAndPassword, signInWithEmailAndPassword,
+  signInWithPopup, GoogleAuthProvider, updateProfile, sendPasswordResetEmail, signOut
+} from "https://www.gstatic.com/firebasejs/13.5.1/firebase-auth.js";
+import {
+  getFirestore, collection, doc, setDoc, query, orderBy, limit, onSnapshot
+} from "https://www.gstatic.com/firebasejs/13.5.1/firebase-firestore.js";
+import { firebaseConfig } from "./firebase-config.js";
+
+const box = document.querySelector("#app");
+
+/** Friendly text for the Firebase error codes a user can hit. */
+const MESSAGES = {
+  "auth/email-already-in-use": "That email already has an account. Sign in instead.",
+  "auth/invalid-email": "That email address does not look right.",
+  "auth/weak-password": "Use a password with at least 6 characters.",
+  "auth/invalid-credential": "Wrong email or password.",
+  "auth/wrong-password": "Wrong email or password.",
+  "auth/user-not-found": "Wrong email or password.",
+  "auth/too-many-requests": "Too many tries. Wait a few minutes.",
+  "auth/popup-blocked": "Your browser blocked the Google window. Allow pop-ups and try again.",
+  "auth/popup-closed-by-user": "The Google window was closed before sign-in finished.",
+  "auth/unauthorized-domain": "This web address is not in Firebase's authorized domains yet.",
+  "auth/operation-not-allowed": "This sign-in method is not enabled in Firebase yet.",
+  "auth/network-request-failed": "No connection to the sign-in service. Check your internet."
+};
+
+let signUp = false;
+let startedFor = null;
+
+/** @brief Draw the sign-in or create-account form. */
+function showForm(auth) {
+  box.innerHTML = `<div class="auth"><h1>Verbes 🇫🇷</h1><p class="mut">Sign in to practise and keep your progress.</p>
+  <div class="box">
+    <div class="row"><button class="chip ${signUp ? "" : "on"}" id="tabIn" type="button">Sign in</button><button class="chip ${signUp ? "on" : ""}" id="tabUp" type="button">Create account</button></div>
+    <form id="form">
+      ${signUp ? `<label class="field">Name<input name="name" autocomplete="name" maxlength="40" required></label>` : ""}
+      <label class="field">Email<input name="email" type="email" autocomplete="email" required></label>
+      <label class="field">Password<input name="password" type="password" autocomplete="${signUp ? "new-password" : "current-password"}" ${signUp ? 'minlength="6"' : ""} required></label>
+      ${signUp ? `<label class="field">Confirm password<input name="confirm" type="password" autocomplete="new-password" required></label>` : ""}
+      <button class="btn pri wide">${signUp ? "Create account" : "Sign in"}</button>
+    </form>
+    <button class="btn wide" id="google" type="button">Continue with Google</button>
+    ${signUp ? "" : `<p><button class="link" id="forgot" type="button">Forgot password?</button></p>`}
+    <p class="bad" id="msg" role="alert"></p>
+  </div></div>`;
+  const $ = s => box.querySelector(s);
+  const say = text => { if ($("#msg")) $("#msg").textContent = text; };
+  const fail = e => say(MESSAGES[e.code] || "Something went wrong (" + (e.code || e.message) + ").");
+  $("#tabIn").onclick = () => { signUp = false; showForm(auth); };
+  $("#tabUp").onclick = () => { signUp = true; showForm(auth); };
+  $("#google").onclick = () => signInWithPopup(auth, new GoogleAuthProvider()).catch(fail);
+  if ($("#forgot")) $("#forgot").onclick = () => {
+    const email = $("[name=email]").value.trim();
+    if (!email) return say("Type your email first.");
+    sendPasswordResetEmail(auth, email).then(() => say("If that account exists, a reset link is on its way.")).catch(fail);
+  };
+  $("#form").onsubmit = async event => {
+    event.preventDefault();
+    const data = new FormData(event.target);
+    const email = data.get("email").trim(), password = data.get("password");
+    if (signUp && password !== data.get("confirm")) return say("The two passwords do not match.");
+    say("");
+    try {
+      if (!signUp) return void await signInWithEmailAndPassword(auth, email, password);
+      const name = data.get("name").trim();
+      const { user } = await createUserWithEmailAndPassword(auth, email, password);
+      await updateProfile(user, { displayName: name });
+      if (startedFor === user.uid) { window.currentProfile.displayName = name; window.redrawApp(); }
+    } catch (e) { fail(e); }
+  };
+}
+
+/** @brief Bundle what the app needs to know about, and do for, the signed-in user. */
+function account(auth, db, user) {
+  const tests = collection(db, "users", user.uid, "tests");
+  window.currentProfile = {
+    uid: user.uid, email: user.email, displayName: user.displayName,
+    providers: user.providerData.map(p => p.providerId),
+    created: user.metadata.creationTime, lastSignIn: user.metadata.lastSignInTime
+  };
+  return {
+    user: window.currentProfile,
+    tests: {
+      doc: id => ({ set: body => setDoc(doc(tests, id), body) }),
+      watch: (next, error) => onSnapshot(query(tests, orderBy("at", "desc"), limit(1000)), { includeMetadataChanges: true }, next, error)
+    },
+    rename: name => updateProfile(user, { displayName: name }),
+    resetPassword: () => sendPasswordResetEmail(auth, user.email),
+    signOut: () => signOut(auth)
+  };
+}
+
+if (firebaseConfig.apiKey.startsWith("PASTE")) {
+  box.innerHTML = `<div class="box auth"><h2>Setup needed</h2><p>Add your Firebase settings to <b>js/firebase-config.js</b>. The steps are in README.md.</p></div>`;
+} else {
+  const app = initializeApp(firebaseConfig);
+  const auth = getAuth(app);
+  const db = getFirestore(app);
+  onAuthStateChanged(auth, user => {
+    // Signed out, or a different user: reload so nothing from the last user stays in memory.
+    if (startedFor && (!user || user.uid !== startedFor)) return location.reload();
+    if (!user) return showForm(auth);
+    if (startedFor) return;
+    startedFor = user.uid;
+    window.startApp(account(auth, db, user));
+  });
+}
