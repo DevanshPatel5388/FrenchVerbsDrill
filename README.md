@@ -8,7 +8,7 @@ tests, scores, graphs and verbs to review.
 - Progress saved per user (Firebase)
 - Static site, hosted on GitHub Pages
 
-## Go live (about 10 minutes, free)
+## Setup (done for the live site)
 
 1. Open https://console.firebase.google.com and create a project (Spark plan is free).
 2. In the project, add a **Web app**. Copy `apiKey`, `authDomain`, `projectId` and `appId`
