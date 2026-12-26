@@ -67,3 +67,4 @@ th,td{text-align:left;padding:6px 8px;border-top:1px solid var(--line);white-spa
 .link{border:0;background:none;color:var(--blue);padding:0;text-decoration:underline}
 .inline{display:flex;gap:8px;align-items:end;max-width:420px}.inline input{margin:0}
 dl{display:grid;grid-template-columns:max-content 1fr;gap:8px 18px;margin:0 0 16px}dt{color:var(--mut)}dd{margin:0;font-weight:700;overflow-wrap:anywhere}
+.google{font-size:18px;padding:15px}.small{font-size:14px;text-align:center}

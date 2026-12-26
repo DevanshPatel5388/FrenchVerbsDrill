@@ -4,7 +4,7 @@ Timed French conjugation practice with accounts. Each user signs in and sees the
 tests, scores, graphs and verbs to review.
 
 - 163 regular and reflexive verbs, 5 tenses
-- Sign in with email and password, or with Google
+- One-tap sign in with Google (email and password also available)
 - Progress saved per user (Firebase)
 - Static site, hosted on GitHub Pages
 

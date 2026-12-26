@@ -28,30 +28,42 @@ const MESSAGES = {
 };
 
 let signUp = false;
+let useEmail = false;
 let startedFor = null;
 
-/** @brief Draw the sign-in or create-account form. */
+/** Google refuses sign-in inside the browsers built into chat and social apps. */
+const inApp = /FBAN|FBAV|Instagram|Snapchat|Line\/|MicroMessenger|LinkedInApp|; wv\)/.test(navigator.userAgent);
+
+/** @brief Draw the sign-in screen: one Google button, with email tucked behind a link. */
 function showForm(auth) {
-  box.innerHTML = `<div class="auth"><h1>Verbes 🇫🇷</h1><p class="mut">Sign in to practise and keep your progress.</p>
+  box.innerHTML = `<div class="auth"><h1>Verbes 🇫🇷</h1><p class="mut">Practise French verbs and keep your progress.</p>
   <div class="box">
+    ${inApp ? `<p class="msg no">To use Google, open this page in <b>Chrome</b> or <b>Safari</b>: tap the menu (⋮ or …) and choose “Open in browser”.</p>` : ""}
+    <button class="btn pri wide google" id="google" type="button">Continue with Google</button>
+    <p class="mut small">One tap. No new password. First time? This also creates your account.</p>
+    ${useEmail ? `
     <div class="row"><button class="chip ${signUp ? "" : "on"}" id="tabIn" type="button">Sign in</button><button class="chip ${signUp ? "on" : ""}" id="tabUp" type="button">Create account</button></div>
     <form id="form">
       ${signUp ? `<label class="field">Name<input name="name" autocomplete="name" maxlength="40" required></label>` : ""}
       <label class="field">Email<input name="email" type="email" autocomplete="email" required></label>
       <label class="field">Password<input name="password" type="password" autocomplete="${signUp ? "new-password" : "current-password"}" ${signUp ? 'minlength="6"' : ""} required></label>
       ${signUp ? `<label class="field">Confirm password<input name="confirm" type="password" autocomplete="new-password" required></label>` : ""}
-      <button class="btn pri wide">${signUp ? "Create account" : "Sign in"}</button>
+      <button class="btn wide">${signUp ? "Create account" : "Sign in"}</button>
     </form>
-    <button class="btn wide" id="google" type="button">Continue with Google</button>
-    ${signUp ? "" : `<p><button class="link" id="forgot" type="button">Forgot password?</button></p>`}
+    ${signUp ? "" : `<p><button class="link" id="forgot" type="button">Forgot password?</button></p>`}`
+    : `<p class="small"><button class="link" id="email" type="button">No Google account? Use email</button></p>`}
     <p class="bad" id="msg" role="alert"></p>
   </div></div>`;
   const $ = s => box.querySelector(s);
   const say = text => { if ($("#msg")) $("#msg").textContent = text; };
   const fail = e => say(MESSAGES[e.code] || "Something went wrong (" + (e.code || e.message) + ").");
+  const provider = new GoogleAuthProvider();
+  provider.setCustomParameters({ prompt: "select_account" });
+  $("#google").onclick = () => { say(""); signInWithPopup(auth, provider).catch(fail); };
+  if ($("#email")) $("#email").onclick = () => { useEmail = true; showForm(auth); };
+  if (!$("#form")) return;
   $("#tabIn").onclick = () => { signUp = false; showForm(auth); };
   $("#tabUp").onclick = () => { signUp = true; showForm(auth); };
-  $("#google").onclick = () => signInWithPopup(auth, new GoogleAuthProvider()).catch(fail);
   if ($("#forgot")) $("#forgot").onclick = () => {
     const email = $("[name=email]").value.trim();
     if (!email) return say("Type your email first.");
