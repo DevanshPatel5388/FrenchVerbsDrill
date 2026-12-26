@@ -3,7 +3,7 @@
 Timed French conjugation practice with accounts. Each user signs in and sees their own
 tests, scores, graphs and verbs to review.
 
-- 163 regular and reflexive verbs, 5 tenses
+- 266 verbs (regular, reflexive, irregular and stem-changing), 5 tenses
 - One-tap sign in with Google (email and password also available)
 - Progress saved per user (Firebase)
 - Static site, hosted on GitHub Pages
@@ -38,8 +38,14 @@ Then open http://localhost:8000.
 
 | File | What it does |
 | --- | --- |
-| `js/verbs.js` | Verb list and conjugation rules |
+| `js/verbs.js` | Regular verb list and conjugation rules |
+| `js/irregular.js` | Irregular and stem-changing forms |
 | `js/app.js` | Practice, dashboard, verb list, account screens |
 | `js/auth.js` | Sign-in gate and saving to Firebase |
 | `js/firebase-config.js` | Your Firebase settings |
 | `firestore.rules` | Who can read and write what |
+
+## Credits
+
+Irregular and stem-changing verb forms come from the [LEFFF](http://pauillac.inria.fr/~sagot/index.html#lefff)
+lexicon (LGPL-LR licence), by way of the `french-verbs-lefff` package.

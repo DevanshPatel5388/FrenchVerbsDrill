@@ -143,6 +143,10 @@ function hint(){
 }
 
 /* ---------- screens ---------- */
+const groupName=x=>{
+  const g=x.t==="irr"?"Irregular":x.t==="sc"?"Stem-changing":x.t==="rf"?"Reflexive":"Regular -"+x.t;
+  return (x.t==="irr"||x.t==="sc")&&/^(se |s’)/.test(x.v)?g+" · reflexive":g;
+};
 const summaryText=()=>`<b>${CFG.min} min</b> · ${CFG.types.map(t=>TYPES[t]).join(", ")} · ${CFG.tenses.map(t=>TENSES[t]).join(", ")}`;
 function header(){
   return `<div class="head"><h1>Verbes 🇫🇷</h1><div class="row"><button class="chip ${view==="practice"?"on":""}" id="vP">Practice</button><button class="chip ${view==="dash"?"on":""}" id="vD">Dashboard</button><button class="chip ${view==="list"?"on":""}" id="vL">Verb list</button><button class="chip ${view==="account"?"on":""}" id="vA">Account</button></div></div>`;
@@ -171,7 +175,7 @@ function draw(){
   </div>
   <div class="cols">
     <div class="box">
-      <div class="head"><span class="mut"><b>Question ${S.n}</b></span><span class="row"><span class="badge t">${TENSES[q.tense]}</span><span class="badge">${q.x.t==="rf"?"Reflexive":"Regular -"+q.x.t}</span></span></div>
+      <div class="head"><span class="mut"><b>Question ${S.n}</b></span><span class="row"><span class="badge t">${TENSES[q.tense]}</span><span class="badge">${groupName(q.x)}</span></span></div>
       <div class="verb">${esc(q.x.v)}</div><div class="en">${esc(q.x.en)}</div>
       <div class="ans"><span class="subj">${subjectFor(q.s,q.ok[0])}</span><input id="inp" class="${q.cls}" placeholder="type the verb" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" lang="fr" aria-label="Verb form" ${q.solved?"readonly":""}></div>
       <div class="row center"><button class="btn" id="hint" ${q.solved?"disabled":""}>Hint</button><button class="btn go" id="check">Check</button><span class="mut">or press Enter</span></div>
@@ -222,7 +226,7 @@ function settings(){
     $("#modal").innerHTML=`<div class="veil"><div class="box" role="dialog" aria-label="Practice settings">
     <div class="head"><h2>Practice settings</h2><button class="btn pri" id="done">Done</button></div>
     <div class="lbl">Timer</div><div class="row">${[2,5,15,30].map(m=>chip("min",m,m+" min",d.min===m)).join("")}</div>
-    <div class="lbl">Verb types</div><div class="row">${Object.entries(TYPES).map(([k,l])=>chip("types",k,l,d.types.includes(k))).join("")}<button class="chip" disabled>Irregular (later)</button></div>
+    <div class="lbl">Verb types</div><div class="row">${Object.entries(TYPES).map(([k,l])=>chip("types",k,l,d.types.includes(k))).join("")}</div>
     <div class="lbl">Tenses</div><div class="row">${Object.entries(TENSES).map(([k,l])=>chip("tenses",k,l,d.tenses.includes(k))).join("")}</div>
     <p class="mut">${count} verbs × ${d.tenses.length} ${d.tenses.length===1?"tense":"tenses"} × 8 subjects. No verb repeats until every verb has had a turn. Changing a setting starts a new session.</p></div></div>`;
     $("#done").onclick=apply;
@@ -415,7 +419,7 @@ function drawAccount(){
  */
 function startApp(account){
   ACCOUNT=account;USER=account.user;
-  CFG=Object.assign({min:15,types:["er","ir","re","rf"],tenses:["pr","pc"]},load("cfg",{}));
+  CFG=Object.assign({min:15,types:["er","ir","re","rf","irr","sc"],tenses:["pr","pc"]},load("cfg",{}));
   VOICE=load("voice","");
   load("tests",[]).forEach(t=>STORE.set(t.id,t));
   fresh();

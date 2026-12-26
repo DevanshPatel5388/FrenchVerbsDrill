@@ -11,10 +11,13 @@ ir:"finir=to finish|choisir=to choose|réussir=to succeed|remplir=to fill|grandi
 re:"attendre=to wait for|vendre=to sell|entendre=to hear|perdre=to lose|répondre=to answer|rendre=to give back|défendre=to defend, to forbid|mordre=to bite|tondre=to mow, to shear|fondre=to melt|pendre=to hang|dépendre=to depend|tendre=to stretch, to hold out|étendre=to spread out|prétendre=to claim|suspendre=to suspend, to hang up|confondre=to confuse, to mix up|correspondre=to correspond|répandre=to spill, to spread|fendre=to split|tordre=to twist|revendre=to resell",
 rf:"se laver=to wash oneself|se coucher=to go to bed|se réveiller=to wake up|s’habiller=to get dressed|se reposer=to rest|se dépêcher=to hurry|s’amuser=to have fun|se brosser=to brush oneself|se préparer=to get ready|se raser=to shave|se maquiller=to put on makeup|se cacher=to hide|se fâcher=to get angry|s’arrêter=to stop|se marier=to get married|se doucher=to take a shower|s’installer=to settle in|se tromper=to make a mistake|se blesser=to get hurt|s’excuser=to apologize|se concentrer=to concentrate|se disputer=to argue|s’occuper=to take care of (things)|se peigner=to comb one’s hair|se détendre=to relax|se perdre=to get lost|s’entendre=to get along|se réunir=to get together"
 };
-const TYPES={er:"-er verbs",ir:"-ir verbs",re:"-re verbs",rf:"Reflexive"};
+const TYPES={er:"-er verbs",ir:"-ir verbs",re:"-re verbs",rf:"Reflexive",irr:"Irregular",sc:"Stem-changing -er"};
 const TENSES={pr:"Présent",pc:"Passé composé",im:"Imparfait",fu:"Futur simple",co:"Conditionnel"};
-const ETRE_VERBS=["arriver","entrer","rester","tomber"];
-const VERBS=Object.entries(DATA).flatMap(([t,s])=>s.split("|").map(x=>{const[v,en]=x.split("=");return{v,en,t}}));
+const ETRE_VERBS=["arriver","entrer","rester","tomber","aller","venir","revenir","devenir","partir","sortir","mourir","naître"];
+const VERBS=[
+  ...Object.entries(DATA).flatMap(([t,s])=>s.split("|").map(x=>{const[v,en]=x.split("=");return{v,en,t}})),
+  ...TABLE.map(([v,en,t,p,i,f,k])=>({v,en,t,p:p.split(" "),i,f,k:k.split(" ")}))
+];
 
 /* ---------- conjugation ---------- */
 const SUBJ=["je","tu","il","elle","nous","vous","ils","elles"];
@@ -24,10 +27,23 @@ const IMP=["ais","ais","ait","ions","iez","aient"],FUT=["ai","as","a","ons","ez"
 const AVOIR=["ai","as","a","avons","avez","ont"],ETRE=["suis","es","est","sommes","êtes","sont"];
 const PRON=["me","te","se","nous","vous","se"];
 const vowel=w=>/^[aeiouhàâéèêëîïôûù]/i.test(w);
+/* participle to accept with être, by subject: 0 m.sg, 1 m.pl, 2 f.sg, 3 f.pl */
+const AGREE=[[0,2],[0,2],[0],[2],[1,3],[1,3,0,2],[1],[3]];
+/** @brief Stem, participle and auxiliary facts about a verb. */
 function parts(x){
-  const base=x.v.replace(/^(se |s’)/,""),kind=base.slice(-2),stem=base.slice(0,-2);
-  return{base,kind,stem,refl:x.t==="rf",ger:base.endsWith("ger"),cer:base.endsWith("cer"),etre:x.t==="rf"||ETRE_VERBS.includes(x.v),
-    pp:stem+{er:"é",ir:"i",re:"u"}[kind],fut:kind==="re"?base.slice(0,-1):base};
+  const base=x.v.replace(/^(se |s’)/,""),kind=base.slice(-2),stem=base.slice(0,-2),refl=base!==x.v;
+  const pp=x.k?x.k[0]:stem+{er:"é",ir:"i",re:"u"}[kind];
+  return{base,kind,stem,refl,pp,ger:base.endsWith("ger"),cer:base.endsWith("cer"),etre:refl||ETRE_VERBS.includes(x.v),
+    k:x.k||[pp,pp+"s",pp+"e",pp+"es"],fut:x.f||(kind==="re"?base.slice(0,-1):base)};
+}
+/** @brief Second accepted spelling of a form (paie/paye, préfèrerai, connait), or the form itself. */
+function variant(q,tense,f){
+  if(q.base.endsWith("ayer")){
+    if(tense==="pr")return f.replace(/ay(?=(e|es|ent)$)/,"ai");
+    if(tense==="fu"||tense==="co")return f.replace("ayer","aier");
+  }
+  if((tense==="fu"||tense==="co")&&/é[^aeiouàâéèêëîïôûù]+er$/.test(q.base))return f.replace(/é(?=[^aeiouàâéèêëîïôûù]+er[aio])/,"è");
+  return f.replace(/([ao])î(?=t)/,"$1i");
 }
 /* all accepted forms for one subject; the first one is the one shown */
 function forms(x,tense,s){
@@ -37,16 +53,19 @@ function forms(x,tense,s){
     if(q.cer&&/^[ao]/.test(end))return root.slice(0,-1)+"ç"+end;
     return root+end;
   };
-  let list,after="";
-  if(tense==="pr")list=[soft(q.stem,PRES[q.kind][p])];
-  else if(tense==="im")list=[soft(q.stem+(q.kind==="ir"?"iss":""),IMP[p])];
+  let list;
+  if(tense==="pr")list=[x.p?x.p[p]:soft(q.stem,PRES[q.kind][p])];
+  else if(tense==="im"){
+    if(x.i)list=[(IMP[p][0]==="i"?x.i.replace(/ge$/,"g"):x.i)+IMP[p]];
+    else list=[soft(q.stem+(q.kind==="ir"?"iss":""),IMP[p])];
+  }
   else if(tense==="fu")list=[q.fut+FUT[p]];
   else if(tense==="co")list=[q.fut+IMP[p]];
   else{
     const aux=q.etre?ETRE[p]:AVOIR[p];
-    const ends=!q.etre?[""]:[["","e"],["","e"],[""],["e"],["s","es"],["s","es","","e"],["s"],["es"]][s];
-    list=ends.map(e=>aux+" "+q.pp+e);
+    list=(q.etre?AGREE[s]:[0]).map(n=>aux+" "+q.k[n]);
   }
+  if(tense!=="pc")list=[...new Set([list[0],variant(q,tense,list[0])])];
   if(q.refl){
     const pro=PRON[p];
     list=list.map(f=>(pro.length===2&&vowel(f))?pro[0]+"’"+f:pro+" "+f);
@@ -55,8 +74,31 @@ function forms(x,tense,s){
 }
 const subjectFor=(s,form)=>s===0&&vowel(form)?"j’":SUBJ[s];
 const full=(s,form)=>{const j=subjectFor(s,form);return j+(j.endsWith("’")?"":" ")+form};
+/** @brief Hint for verbs whose forms come from the table. */
+function explainTable(x,q,tense,s){
+  const out=[],nous=q.refl?"nous nous "+x.p[3]:"nous "+x.p[3];
+  if(tense==="pr"){
+    if(x.t==="sc"){
+      out.push(q.base.endsWith("yer")?"In -yer verbs, y can become i before a silent e.":/(eler|eter)$/.test(q.base)&&/(ll|tt)e$/.test(x.p[0])?"Double the consonant before a silent ending.":"The stem vowel takes è before a silent ending.");
+      out.push("Nous and vous keep the normal stem.");
+    }else{
+      const other=PERSON[s]===3?"ils "+x.p[5]:nous;
+      out.push(`Irregular present. A related form: ${other}.`);
+    }
+  }
+  if(tense==="im")out.push(x.v==="être"?"Être is the one exception: its stem is ét-. Add ais, ais, ait, ions, iez, aient.":`Take the present nous form (${nous}), drop -ons, then add ais, ais, ait, ions, iez, aient.`);
+  if(tense==="fu")out.push(`Future stem: ${x.f}-. Add ai, as, a, ons, ez, ont.`);
+  if(tense==="co")out.push(`Future stem ${x.f}- plus the imparfait endings: ais, ais, ait, ions, iez, aient.`);
+  if(tense==="pc"){
+    out.push(`Present of ${q.etre?"être":"avoir"} plus the past participle ${q.pp}.`);
+    if(q.etre)out.push("With être, the participle agrees: add e for feminine, s for plural.");
+  }
+  if(q.refl)out.push("Reflexive: put me, te, se, nous, vous, se before the verb"+(tense==="pc"?" être.":"."));
+  return out.join(" ");
+}
 function explain(x,tense,s){
   const q=parts(x),out=[];
+  if(x.p)return explainTable(x,q,tense,s);
   if(tense==="pr")out.push(`Drop -${q.kind} (stem: ${q.stem}-). Add ${q.kind==="er"?"e, es, e, ons, ez, ent":q.kind==="ir"?"is, is, it, issons, issez, issent":"s, s, (nothing), ons, ez, ent"}.`);
   if(tense==="im")out.push(`Take the present nous stem (${q.stem}${q.kind==="ir"?"iss":""}-). Add ais, ais, ait, ions, iez, aient.`);
   if(tense==="fu")out.push(`Future stem: ${q.fut}- (the infinitive${q.kind==="re"?" without the final e":""}). Add ai, as, a, ons, ez, ont.`);
