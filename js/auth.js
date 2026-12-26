@@ -55,6 +55,11 @@ function showForm(auth) {
     <p class="bad" id="msg" role="alert"></p>
   </div></div>`;
   const $ = s => box.querySelector(s);
+  if (!auth) { // Firebase not connected yet: show the screen, with sign-in switched off.
+    box.querySelectorAll("button").forEach(b => { b.disabled = true; });
+    $("#msg").textContent = "Sign-in is being set up. Please check back soon.";
+    return;
+  }
   const say = text => { if ($("#msg")) $("#msg").textContent = text; };
   const fail = e => say(MESSAGES[e.code] || "Something went wrong (" + (e.code || e.message) + ").");
   const provider = new GoogleAuthProvider();
@@ -106,7 +111,7 @@ function account(auth, db, user) {
 }
 
 if (firebaseConfig.apiKey.startsWith("PASTE")) {
-  box.innerHTML = `<div class="box auth"><h2>Setup needed</h2><p>Add your Firebase settings to <b>js/firebase-config.js</b>. The steps are in README.md.</p></div>`;
+  showForm(null);
 } else {
   const app = initializeApp(firebaseConfig);
   const auth = getAuth(app);
