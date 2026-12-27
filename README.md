@@ -6,7 +6,8 @@ tests, scores, graphs and verbs to review.
 - 266 verbs (regular, reflexive, irregular and stem-changing), 5 tenses
 - One-tap sign in with Google (email and password also available)
 - Progress saved per user (Firebase)
-- Daily goal of 20 answers, and one-tap practice of missed verbs
+- Timed drill with no question limit; a correct answer moves straight on
+- One-tap practice of missed verbs
 - Layout follows common UX laws (lawsofux.com); bottom tabs on phones
 - Static site, hosted on GitHub Pages
 

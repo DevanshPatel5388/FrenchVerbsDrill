@@ -39,8 +39,7 @@ h1{margin:0;font-size:32px}h2{margin:0 0 8px;font-size:20px}h1,h2,.logo,.verb,.s
 .kpis{display:flex;align-items:center;gap:20px}
 .kpis b{display:block;font-size:22px;line-height:1.2;font-variant-numeric:tabular-nums}.kpis span{font-size:13px;color:var(--mut)}
 .kpis .btn{margin-left:auto}.kpis .btn span{font-size:16px;color:var(--ink)}
-.goal{display:flex;align-items:center;gap:10px;margin-top:10px;font-size:13px;color:var(--mut)}.goal b{color:var(--ink);font-variant-numeric:tabular-nums}
-.meter{flex:1;height:10px;border-radius:999px;background:var(--soft);overflow:hidden}.meter i{display:block;height:100%;background:var(--blue);border-radius:999px}
+.meter{margin-top:10px;height:10px;border-radius:999px;background:var(--soft);overflow:hidden}.meter i{display:block;height:100%;background:var(--blue);border-radius:999px}
 .tags>.mut{margin-left:auto;font-size:14px}
 .badge{background:var(--soft);border-radius:999px;padding:4px 12px;font-size:13px;font-weight:700}
 .badge.t{background:var(--badbg);color:#8f0b21;text-transform:uppercase}

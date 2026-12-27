@@ -79,25 +79,23 @@ try{speechSynthesis.addEventListener("voiceschanged",refreshVoice)}catch(e){}
 
 /* ---------- session ---------- */
 let S,view="practice",timer=null;
-/** Answers per day that fill the goal bar. */
-const GOAL=20;
 /** Missed verbs being drilled again, or null for a normal session. */
 let REVIEW=null;
 const pool=()=>REVIEW||VERBS.filter(x=>CFG.types.includes(x.t));
-/** @brief Number of questions answered today, across all tests. */
-const answeredToday=()=>{const k=dayKey(Date.now());return tests().filter(t=>dayKey(t.at)===k).reduce((n,t)=>n+(t.a|0),0)};
+/** @brief Share of the drill time still left, in percent. */
+const timeLeft=()=>S.endAt?Math.max(0,S.endAt-Date.now())/(CFG.min*6e4)*100:100;
 /** @brief Start a new session that asks only the given verbs, or all chosen groups when null. */
 function practise(list){closeSession();REVIEW=list;view="practice";fresh();scrollTo(0,0)}
 function fresh(){
   clearInterval(timer);
-  S={deck:[],last:null,n:0,answered:0,right:0,streak:0,seen:new Set(),missed:new Map(),endAt:0,rec:null,over:false};
+  S={deck:[],last:null,n:0,answered:0,right:0,streak:0,seen:new Set(),missed:new Map(),endAt:0,prev:"",rec:null,over:false};
   nextQ();
 }
 function nextQ(){
   if(!S.deck.length){S.deck=shuffle(pool());if(S.deck.length>1&&S.deck[S.deck.length-1]===S.last)S.deck.unshift(S.deck.pop())}
   const x=S.deck.pop();S.last=x;S.n++;
   const tense=pickOne(CFG.tenses),s=Math.random()*8|0;
-  S.q={x,tense,s,ok:forms(x,tense,s),tried:false,solved:false,hints:0,msg:"",cls:"",value:""};
+  S.q={x,tense,s,ok:forms(x,tense,s),tried:false,hints:0,msg:"",cls:"",value:""};
   draw();
 }
 const clock=()=>{
@@ -106,6 +104,7 @@ const clock=()=>{
 };
 function tick(){
   if($("#clock"))$("#clock").textContent=clock();
+  if($("#timebar"))$("#timebar").style.width=timeLeft()+"%";
   if(S.endAt&&Date.now()>=S.endAt)finish();
 }
 function noteAnswer(q,typed,good){
@@ -116,33 +115,38 @@ function noteAnswer(q,typed,good){
 }
 const elapsed=()=>Math.round(Math.min(S.rec.min*6e4,Date.now()-S.rec.at)/1000);
 function closeSession(){if(S.rec&&!S.over){S.rec.dur=elapsed();putTest(S.rec)}}
-function finish(){clearInterval(timer);closeSession();S.over=true;draw()}
+function finish(){
+  if(S.over)return;
+  clearInterval(timer);closeSession();
+  S.used=S.endAt?Math.min(CFG.min*6e4,Date.now()-(S.endAt-CFG.min*6e4)):0;
+  S.over=true;draw();
+}
 const norm=s=>s.toLowerCase().replace(/['‘′`´]/g,"’").replace(/’\s+/g,"’").replace(/[.!?]+$/,"").replace(/\s+/g," ").trim();
 const bare=s=>s.normalize("NFD").replace(/[\u0300-\u036f]/g,"");
+/**
+ * @brief Mark the typed answer. A correct answer goes straight to the next question,
+ * so the clock is spent answering. A wrong one stays until it is typed correctly.
+ */
 function check(){
   const q=S.q,inp=$("#inp");
-  if(q.solved)return nextQ();
   const v=norm(inp.value);if(!v)return;
   q.value=inp.value;
   if(!S.endAt){S.endAt=Date.now()+CFG.min*6e4;timer=setInterval(tick,500)}
+  else if(Date.now()>=S.endAt)return finish();
   const hit=q.ok.find(f=>v===f||v===norm(full(q.s,f))),good=!!hit;
   if(!q.tried){
     q.tried=true;S.answered++;S.seen.add(q.x.v);
     if(good){S.right++;S.streak++}else{S.streak=0;S.missed.set(q.x.v,q.x)}
     noteAnswer(q,inp.value.trim(),good);
   }
-  if(good){
-    q.solved=true;q.cls="ok";
-    q.msg=`<b>✓ Correct!</b> ${esc(full(q.s,hit))} <button class="btn" id="hear">🔊 Listen</button>`;
-  }else{
-    const accents=q.ok.some(f=>bare(f)===bare(v));
-    q.cls="no";
-    q.msg=`<b>✗ ${accents?"Almost. Check the accents.":"Not quite."}</b><br>${esc(explain(q.x,q.tense,q.s))}<br>Answer: <b>${esc(full(q.s,q.ok[0]))}</b>. Type it to continue.`;
-  }
+  if(good){S.prev=full(q.s,hit);return nextQ()}
+  const accents=q.ok.some(f=>bare(f)===bare(v));
+  q.cls="no";
+  q.msg=`<b>✗ ${accents?"Almost. Check the accents.":"Not quite."}</b><br>${esc(explain(q.x,q.tense,q.s))}<br>Answer: <b>${esc(full(q.s,q.ok[0]))}</b>. Type it to continue.`;
   draw();
 }
 function hint(){
-  const q=S.q;if(q.solved)return;
+  const q=S.q;
   q.value=$("#inp").value;q.hints++;
   const f=q.ok[0];
   q.cls="";
@@ -171,32 +175,33 @@ function draw(){
   if(view==="dash")return drawDash();
   if(view==="account")return drawAccount();
   if(S.over)return drawResults();
-  const q=S.q,done=answeredToday();
+  const q=S.q;
   /* keep the phone keyboard open only if it was already open */
   const typing=document.activeElement?.id==="inp";
   $("#app").innerHTML=`${header()}<div class="focus">
   <div class="box status">
     <div class="kpis">
-      <div><b id="clock">${clock()}</b><span>${S.endAt?"time left":"timer"}</span></div>
+      <div><b id="clock">${clock()}</b><span>${S.endAt?"time left":"starts when you answer"}</span></div>
       <div><b>${S.right} / ${S.answered}</b><span>correct</span></div>
       <div><b>${S.streak}</b><span>in a row</span></div>
       <button class="btn" id="gear">⚙️ <span>Settings</span></button>
     </div>
-    <div class="goal"><span>${done>=GOAL?"✓ Daily goal done":"Today’s goal"}</span><div class="meter" role="progressbar" aria-label="Daily goal" aria-valuemin="0" aria-valuemax="${GOAL}" aria-valuenow="${Math.min(done,GOAL)}"><i style="width:${Math.min(100,done/GOAL*100)}%"></i></div><b>${done} / ${GOAL}</b></div>
+    <div class="meter" aria-hidden="true"><i id="timebar" style="width:${timeLeft()}%"></i></div>
   </div>
   <div class="box quiz">
     <div class="row tags"><span class="badge t">${TENSES[q.tense]}</span><span class="badge">${groupName(q.x)}</span>${REVIEW?'<span class="badge">Missed verbs</span>':""}<span class="mut">Question ${S.n}</span></div>
     <div class="verb">${esc(q.x.v)}</div>
     <div class="en">${esc(q.x.en)} <button class="ico" id="sayVerb" aria-label="Listen to ${esc(q.x.v)}">🔊</button></div>
-    <div class="ans"><span class="subj">${subjectFor(q.s,q.ok[0])}</span><input id="inp" class="${q.cls}" placeholder="type the verb" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" lang="fr" enterkeyhint="${q.solved?"next":"done"}" aria-label="Verb form" ${q.solved?"readonly":""}></div>
+    <div class="ans"><span class="subj">${subjectFor(q.s,q.ok[0])}</span><input id="inp" class="${q.cls}" placeholder="type the verb" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" lang="fr" enterkeyhint="done" aria-label="Verb form"></div>
     <div class="keys">${[..."éèêàâçîôûù’ë"].map(c=>`<button data-c="${c}">${c}</button>`).join("")}</div>
-    <button class="btn go wide big" id="check">${q.solved?"Next →":"Check"}</button>
-    <div aria-live="polite">${q.msg?`<div class="msg ${q.cls}">${q.msg}</div>`:""}</div>
-    <div class="row between"><button class="btn" id="hint" ${q.solved?"disabled":""}>💡 Hint</button><button class="link" id="end">End practice</button></div>
+    <button class="btn go wide big" id="check">Check</button>
+    <div aria-live="polite">${q.msg?`<div class="msg ${q.cls}">${q.msg}</div>`:S.prev?`<div class="msg ok"><b>✓ Correct!</b> ${esc(S.prev)} <button class="btn" id="hear">🔊 Listen</button></div>`:""}</div>
+    <div class="row between"><button class="btn" id="hint">💡 Hint</button><button class="link" id="end">End practice</button></div>
   </div>
   <details class="help"><summary>How it works</summary><div>
+    <p>Answer as many questions as you can before the time ends. There is no question limit.</p>
     <p>Type the verb only. The subject is already there. For reflexive verbs, include the pronoun (me, te, se…).</p>
-    <p>Press Enter to check. After a wrong answer, type the correct one to continue.</p>
+    <p>Press Enter to check. A correct answer moves straight on. After a wrong one, type the correct answer to continue.</p>
     <p>The timer starts with your first answer.</p>
     <p class="mut">${summaryText()}</p>
   </div></details></div>`;
@@ -208,7 +213,7 @@ function draw(){
   $("#check").onclick=check;$("#hint").onclick=hint;
   $("#gear").onclick=settings;$("#end").onclick=()=>{finish();scrollTo(0,0)};
   $("#sayVerb").onclick=()=>say(q.x.v);
-  if($("#hear"))$("#hear").onclick=()=>say(full(q.s,q.ok[0]));
+  if($("#hear")){$("#hear").onclick=()=>say(S.prev);$("#hear").onmousedown=e=>e.preventDefault()}
   /* these buttons must not take focus from the answer box */
   ["#check","#hint"].forEach(id=>$(id).onmousedown=e=>e.preventDefault());
   document.querySelectorAll("[data-c]").forEach(k=>{
@@ -219,12 +224,15 @@ function draw(){
 /** @brief End screen: one clear result and one clear next step. */
 function drawResults(){
   const miss=[...S.missed.values()],p=pct(S.right,S.answered);
+  const mins=S.used/6e4,rate=mins>=1?` · ${(S.answered/mins).toFixed(1)} per minute`:"";
+  const took=S.used?` in ${Math.floor(S.used/6e4)}:${String(Math.floor(S.used/1000)%60).padStart(2,"0")}`:"";
   const title=!S.answered?"No answers yet":p===100?"Parfait ! All correct.":p>=80?"Très bien !":p>=50?"Good work. Keep going.":"A good start. Review and retry.";
   $("#app").innerHTML=`${header()}<div class="focus">
   <div class="box result">
     <h2>${title}</h2>
-    <div class="score">${S.answered?p+"%":"–"}</div>
-    <p class="mut">${S.right} of ${S.answered} correct on the first try · ${S.seen.size} ${S.seen.size===1?"verb":"verbs"}</p>
+    <div class="score">${S.right}</div>
+    <p><b>correct on the first try</b></p>
+    <p class="mut">${S.answered} answered${took} · ${S.answered?p+"% score":"no score"}${rate}</p>
     ${miss.length?`<button class="btn go wide big" id="review">Practise ${miss.length===1?"the missed verb":"the "+miss.length+" missed verbs"}</button>`:`<button class="btn go wide big" id="again">Practise again</button>`}
     <div class="row center">${miss.length?'<button class="btn" id="again">New session</button>':""}<button class="btn" id="toDash">Dashboard</button><button class="btn" id="change">⚙️ Settings</button></div>
   </div>
