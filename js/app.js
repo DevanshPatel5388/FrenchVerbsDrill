@@ -156,7 +156,7 @@ function hint(){
 
 /* ---------- screens ---------- */
 const groupName=x=>{
-  const g=x.t==="irr"?"Irregular":x.t==="sc"?"Stem-changing":x.t==="rf"?"Reflexive":"Regular -"+x.t;
+  const g=x.t==="irr"?"Irregular":x.t==="sc"?"Spelling change":x.t==="rf"?"Reflexive":"Regular -"+x.t;
   return (x.t==="irr"||x.t==="sc")&&/^(se |s’)/.test(x.v)?g+" · reflexive":g;
 };
 const summaryText=()=>`<b>${CFG.min} min</b> · ${CFG.types.map(t=>TYPES[t]).join(", ")} · ${CFG.tenses.map(t=>TENSES[t]).join(", ")}`;
@@ -246,7 +246,7 @@ function drawResults(){
 
 /* ---------- settings ---------- */
 /** Ready-made group choices, so most people never touch the single groups. */
-const PRESETS=[["Regular",["er","ir","re"]],["Irregular",["irr","sc"]],["Reflexive",["rf"]],["Everything",Object.keys(TYPES)]];
+const PRESETS=[["Regular",["er","ir","re"]],["Irregular",["irr"]],["Spelling change",["sc"]],["Reflexive",["rf"]],["Everything",Object.keys(TYPES)]];
 const sig=c=>c.min+"|"+[...c.types].sort()+"|"+[...c.tenses].sort();
 /** @brief Settings sheet. Close, Escape or a tap outside discards the changes. */
 function settings(){

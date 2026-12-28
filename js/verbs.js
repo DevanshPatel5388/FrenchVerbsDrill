@@ -11,13 +11,14 @@ ir:"finir=to finish|choisir=to choose|réussir=to succeed|remplir=to fill|grandi
 re:"attendre=to wait for|vendre=to sell|entendre=to hear|perdre=to lose|répondre=to answer|rendre=to give back|défendre=to defend, to forbid|mordre=to bite|tondre=to mow, to shear|fondre=to melt|pendre=to hang|dépendre=to depend|tendre=to stretch, to hold out|étendre=to spread out|prétendre=to claim|suspendre=to suspend, to hang up|confondre=to confuse, to mix up|correspondre=to correspond|répandre=to spill, to spread|fendre=to split|tordre=to twist|revendre=to resell|descendre=to go down|interrompre=to interrupt|rompre=to break, to break off",
 rf:"se laver=to wash oneself|se coucher=to go to bed|se réveiller=to wake up|s’habiller=to get dressed|se reposer=to rest|se dépêcher=to hurry|s’amuser=to have fun|se brosser=to brush oneself|se préparer=to get ready|se raser=to shave|se maquiller=to put on makeup|se cacher=to hide|se fâcher=to get angry|s’arrêter=to stop|se marier=to get married|se doucher=to take a shower|s’installer=to settle in|se tromper=to make a mistake|se blesser=to get hurt|s’excuser=to apologize|se concentrer=to concentrate|se disputer=to argue|s’occuper=to take care of (things)|se peigner=to comb one’s hair|se détendre=to relax|se perdre=to get lost|s’entendre=to get along|se réunir=to get together"
 };
-const TYPES={er:"-er verbs",ir:"-ir verbs",re:"-re verbs",rf:"Reflexive",irr:"Irregular",sc:"Stem-changing -er"};
+const TYPES={er:"-er verbs",ir:"-ir verbs",re:"-re verbs",rf:"Reflexive",irr:"Irregular",sc:"Spelling change"};
 const TENSES={pr:"Présent",pc:"Passé composé",im:"Imparfait",fu:"Futur simple",co:"Conditionnel"};
 const ETRE_VERBS=["arriver","entrer","rester","tomber","aller","venir","revenir","devenir","partir","sortir","mourir","naître","monter","descendre","rentrer","retourner"];
 /* être when they show movement, avoir when an object follows: both are accepted */
 const EITHER_AUX=["monter","descendre","rentrer","retourner","passer"];
 const VERBS=[
-  ...Object.entries(DATA).flatMap(([t,s])=>s.split("|").map(x=>{const[v,en]=x.split("=");return{v,en,t}})),
+  /* -ger, -cer and rompre verbs follow the regular endings but change spelling, so they are filed under sc */
+  ...Object.entries(DATA).flatMap(([t,s])=>s.split("|").map(x=>{const[v,en]=x.split("=");return{v,en,t:(t==="er"&&/[gc]er$/.test(v))||(t==="re"&&v.endsWith("rompre"))?"sc":t}})),
   ...TABLE.map(([v,en,t,p,i,f,k])=>({v,en,t,p:p.split(" "),i,f,k:k.split(" ")}))
 ];
 
